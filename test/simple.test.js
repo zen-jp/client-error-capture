@@ -172,6 +172,18 @@ describe('ClientErrorCapture基本機能テスト', () => {
     expect(result).toBe(ClientErrorCapture);
     expect(consoleLogOutput.length).toBeGreaterThan(0);
   });
+
+  test('warnを手動でキャプチャできる', () => {
+    ClientErrorCapture.init({
+      logToConsole: true,
+      logToServer: false
+    });
+
+    expect(typeof ClientErrorCapture.captureWarn).toBe('function');
+
+    const result = ClientErrorCapture.captureWarn(new Error('テスト警告'));
+    expect(result).toBe(ClientErrorCapture);
+  });
   
   test('_mergeConfigが設定を正しくマージする', () => {
     // ネイティブのオブジェクトマージ機能を使用してテスト

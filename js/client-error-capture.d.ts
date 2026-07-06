@@ -254,6 +254,13 @@ export interface ClientErrorCaptureInterface {
   captureError(error: Error | string | unknown, additionalInfo?: Record<string, unknown>): ClientErrorCaptureInterface;
 
   /**
+   * warnを手動で記録
+   * @param error エラーオブジェクトまたはメッセージ
+   * @param additionalInfo 追加情報（オプション）
+   */
+  captureWarn(error: Error | string | unknown, additionalInfo?: Record<string, unknown>): ClientErrorCaptureInterface;
+
+  /**
    * 設定を更新する
    * @param newConfig 新しい設定
    */

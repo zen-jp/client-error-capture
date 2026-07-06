@@ -239,11 +239,19 @@
 
         // コンソールにエラーを出力
         if (this.config.logToConsole) {
-          console.error(
-            "ClientErrorCapture caught error:",
-            errorInfo.message,
-            errorInfo
-          );
+          if (errorInfo.level === "warn") {
+            console.warn(
+              "ClientErrorCapture caught warn:",
+              errorInfo.message,
+              errorInfo
+            );
+          } else {
+            console.error(
+              "ClientErrorCapture caught error:",
+              errorInfo.message,
+              errorInfo
+            );
+          }
         }
 
         // リクエスト変換関数がある場合、適用
@@ -482,7 +490,7 @@
         id: this._getOrCreateDeviceId(),
         eventId: this._generateEventId(),
         message: errorMessage,
-        level: "error",
+        level: errorData.level === "warn" ? "warn" : "error",
         timestamp: currentTimestamp,
         type: errorType,
         appName: this.config.appName,
@@ -802,12 +810,15 @@
     },
 
     /**
-     * エラーを手動で記録
+     * 手動キャプチャの共通処理
      * @param {Error|Object|String} error エラーオブジェクトまたはメッセージ
      * @param {Object} additionalInfo 追加情報（オプション）
+     * @param {String} level ログレベル（"error" | "warn"）
+     * @param {Function} captureCaller スタックトレース整形用の呼び出し元
      * @return {Object} ClientErrorCaptureインスタンス
+     * @private
      */
-    captureError: function (error, additionalInfo) {
+    _captureManual: function (error, additionalInfo, level, captureCaller) {
       if (!this.initialized) {
         console.error(
           "ClientErrorCapture must be initialized before capturing errors. Call ClientErrorCapture.init() first."
@@ -830,7 +841,7 @@
         errorObj = new Error(error);
         // スタックトレースを整形（Errorを作成した場所を起点にする）
         if (Error.captureStackTrace) {
-          Error.captureStackTrace(errorObj, this.captureError);
+          Error.captureStackTrace(errorObj, captureCaller);
         }
       } else {
         var errorMessage;
@@ -842,7 +853,7 @@
         errorObj = new Error(errorMessage);
         // スタックトレースを整形
         if (Error.captureStackTrace) {
-          Error.captureStackTrace(errorObj, this.captureError);
+          Error.captureStackTrace(errorObj, captureCaller);
         }
       }
 
@@ -865,10 +876,41 @@
         lineno: errorPosition.lineno,
         colno: errorPosition.colno,
         additionalInfo: additionalInfo || {},
+        level: level,
       };
 
       this._handleError(errorData);
       return this;
+    },
+
+    /**
+     * エラーを手動で記録
+     * @param {Error|Object|String} error エラーオブジェクトまたはメッセージ
+     * @param {Object} additionalInfo 追加情報（オプション）
+     * @return {Object} ClientErrorCaptureインスタンス
+     */
+    captureError: function (error, additionalInfo) {
+      return this._captureManual(
+        error,
+        additionalInfo,
+        "error",
+        this.captureError
+      );
+    },
+
+    /**
+     * warnを手動で記録
+     * @param {Error|Object|String} error エラーオブジェクトまたはメッセージ
+     * @param {Object} additionalInfo 追加情報（オプション）
+     * @return {Object} ClientErrorCaptureインスタンス
+     */
+    captureWarn: function (error, additionalInfo) {
+      return this._captureManual(
+        error,
+        additionalInfo,
+        "warn",
+        this.captureWarn
+      );
     },
 
     /**
