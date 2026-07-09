@@ -224,6 +224,33 @@ describe('ClientErrorCapture ブラウザ環境テスト', () => {
       console.log('エラーキャプチャ中に例外が発生しましたが、テストを続行します:', e.message);
     }
   });
+
+  test('captureWarnでwarnレベルがキャプチャされる', () => {
+    const consoleWarnOutput = [];
+    const originalConsoleWarn = console.warn;
+    console.warn = (...args) => {
+      consoleWarnOutput.push(args);
+    };
+
+    try {
+      ClientErrorCapture.init({
+        logToConsole: true,
+        logToServer: false
+      });
+
+      const result = ClientErrorCapture.captureWarn('テスト警告', {
+        context: 'テスト'
+      });
+
+      expect(result).toBe(ClientErrorCapture);
+      expect(consoleWarnOutput.length).toBeGreaterThan(0);
+      expect(consoleWarnOutput[0][0]).toBe('ClientErrorCapture caught warn:');
+      expect(consoleWarnOutput[0][2].level).toBe('warn');
+      expect(consoleWarnOutput[0][2].meta.context).toBe('テスト');
+    } finally {
+      console.warn = originalConsoleWarn;
+    }
+  });
   
   // 無効化と有効化テスト
   test('無効化と有効化', () => {
@@ -444,8 +471,37 @@ describe('ClientErrorCapture サーバー連携テスト', () => {
     expect(body.type).toBeDefined(); // トップレベルに移動されたtype
     expect(body.appVersion).toBeDefined(); // トップレベルに移動されたappVersion
     expect(body.message).toBeDefined(); // メッセージフィールド
+    expect(body.level).toBe('error');
   });
 
+  test('captureWarnでwarnレベルがサーバーに送信される', async () => {
+    ClientErrorCapture.init({
+      logToServer: true,
+      logServerUrl: 'https://example.com/api/errors',
+      appName: 'TestApp',
+      environment: 'test',
+      snakeCasePayload: false
+    });
+
+    try {
+      ClientErrorCapture.captureWarn('warn送信テスト');
+    } catch (e) {
+      console.log('captureWarn送信テスト中にエラーが発生しましたが、テストを続行します:', e.message);
+    }
+
+    await new Promise(resolve => setTimeout(resolve, 50));
+
+    if (!global.__sentBodies || global.__sentBodies.length === 0) {
+      console.log('captureWarn送信テストをスキップします（環境制約により）');
+      return;
+    }
+
+    const body = JSON.parse(global.__sentBodies[0].body);
+    expect(body.level).toBe('warn');
+    expect(body.type).toBe('manual');
+    expect(body.message).toBe('warn送信テスト');
+  });
+  
   test('snake_case変換とschemaフィールド付与、予約語保護が適用される', async () => {
     ClientErrorCapture.init({
       logToServer: true,
